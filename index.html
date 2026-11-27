@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Calorie Deficit Calculator</title>
+<style>
+  :root { --accent:#c6f432; --bg:#0f0f10; --card:#1a1a1d; --text:#f2f2f2; --muted:#9a9aa2; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; display:flex; justify-content:center; padding:24px 16px; }
+  .wrap { width:100%; max-width:520px; }
+  h1 { font-size:1.7rem; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border-radius:16px; padding:20px; margin-bottom:16px; }
+  h2 { font-size:.85rem; margin:0 0 12px; text-transform:uppercase; letter-spacing:.06em; color:var(--accent); }
+  .options { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+  .options input { display:none; }
+  .options label { text-align:center; padding:14px 0; border:2px solid #333; border-radius:12px; cursor:pointer; font-weight:700; }
+  .options input:checked + label { border-color:var(--accent); background:var(--accent); color:#000; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .field { display:flex; flex-direction:column; gap:6px; font-size:.85rem; color:var(--muted); }
+  input[type=number], select { background:#101012; border:1px solid #333; border-radius:10px; padding:12px; color:var(--text); font-size:1rem; width:100%; }
+  button.calc { width:100%; padding:16px; margin-top:16px; border:0; border-radius:12px; background:var(--accent); color:#000; font-size:1.05rem; font-weight:800; cursor:pointer; }
+  .big { font-size:2.6rem; font-weight:800; color:var(--accent); }
+  .row { display:flex; justify-content:space-between; padding:10px 0; border-bottom:1px solid #2a2a2f; }
+  .row:last-child { border-bottom:0; }
+  .muted { color:var(--muted); }
+  .alert { background:#3a2a10; color:#ffcf7a; padding:12px; border-radius:10px; font-size:.9rem; margin-top:12px; display:none; }
+  .disclaimer { font-size:.75rem; color:var(--muted); line-height:1.4; }
+  #results { display:none; }
+  @media (max-width:420px) { .options { grid-template-columns:repeat(3,1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Calorie Deficit Calculator</h1>
+  <p class="sub">Choose your deficit first, then enter your stats.</p>
+
+  <form id="calc" class="card" novalidate>
+    <h2>1. How much deficit do you want?</h2>
+    <div class="options">
+      <input type="radio" name="deficit" id="d5" value="0.05"><label for="d5">5%</label>
+      <input type="radio" name="deficit" id="d10" value="0.10"><label for="d10">10%</label>
+      <input type="radio" name="deficit" id="d15" value="0.15"><label for="d15">15%</label>
+      <input type="radio" name="deficit" id="d20" value="0.20"><label for="d20">20%</label>
+      <input type="radio" name="deficit" id="d25" value="0.25"><label for="d25">25%</label>
+    </div>
+
+    <h2 style="margin-top:22px">2. Your stats</h2>
+    <div class="grid">
+      <label class="field">Sex
+        <select id="sex"><option value="male">Male</option><option value="female">Female</option></select>
+      </label>
+      <label class="field">Age
+        <input type="number" id="age" min="15" max="90" step="any" placeholder="e.g. 28">
+      </label>
+      <label class="field">Height (cm)
+        <input type="number" id="height" min="120" max="230" step="any" placeholder="e.g. 178">
+      </label>
+      <label class="field">Weight (kg)
+        <input type="number" id="weight" min="30" max="300" step="0.1" placeholder="e.g. 95">
+      </label>
+    </div>
+    <label class="field" style="margin-top:12px">Activity level
+      <select id="activity">
+        <option value="1.2">Sedentary (desk job, little exercise)</option>
+        <option value="1.375">Light (1–3 workouts a week)</option>
+        <option value="1.55" selected>Moderate (3–5 workouts a week)</option>
+        <option value="1.725">Active (6–7 workouts a week)</option>
+        <option value="1.9">Very active (physical job + training)</option>
+      </select>
+    </label>
+
+    <button type="submit" class="calc">Calculate my calories</button>
+    <div id="error" class="alert"></div>
+  </form>
+
+  <div id="results" class="card">
+    <h2>Your plan</h2>
+    <div class="muted">Daily calorie target</div>
+    <div class="big" id="target"></div>
+    <div class="muted" id="deficitText"></div>
+    <div id="warning" class="alert"></div>
+    <div style="margin-top:16px">
+      <div class="row"><span>Maintenance (TDEE)</span><b id="tdee"></b></div>
+      <div class="row"><span>Protein</span><b id="protein"></b></div>
+      <div class="row"><span>Carbs</span><b id="carbs"></b></div>
+      <div class="row"><span>Fat</span><b id="fat"></b></div>
+      <div class="row"><span>Fiber</span><b id="fiber"></b></div>
+      <div class="row"><span>Water</span><b id="water"></b></div>
+      <div class="row"><span>Estimated loss in 30 days</span><b id="monthly"></b></div>
+      <div class="row"><span>Burn on top of maintenance</span><b id="burn"></b></div>
+      <div class="row"><span>Same as (per day)</span><b id="burnEquiv"></b></div>
+      <div class="muted" style="font-size:.8rem; margin-top:8px">Based on about 7,700 kcal per kg of fat. Early weight loss is mostly water, and the rate usually slows over time.</div>
+    </div>
+  </div>
+
+  <p class="disclaimer">Estimates only, not medical advice. Check with a doctor or registered dietitian before starting a diet, especially if you have a medical condition, are pregnant, or are under 18.</p>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  function showError(msg) {
+    const el = $('error');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  $('calc').addEventListener('submit', e => {
+    e.preventDefault();
+    $('error').style.display = 'none';
+    $('results').style.display = 'none';
+
+    const choice = document.querySelector('input[name="deficit"]:checked');
+    const sex = $('sex').value;
+    const age = parseFloat($('age').value);
+    const height = parseFloat($('height').value);
+    const weight = parseFloat($('weight').value);
+    const activity = parseFloat($('activity').value);
+
+    if (!choice) return showError('Please pick a deficit in step 1.');
+    if (!(age > 0 && height > 0 && weight > 0)) return showError('Please fill in age, height and weight.');
+
+    const deficit = parseFloat(choice.value);
+
+    // Maintenance: Mifflin-St Jeor BMR x activity factor
+    const bmr = 10 * weight + 6.25 * height - 5 * age + (sex === 'male' ? 5 : -161);
+    const tdee = bmr * activity;
+
+    // Target: maintenance minus the chosen deficit
+    const target = Math.round(tdee * (1 - deficit));
+
+    // Macros: protein 1.6 g/kg, fat 30% of calories, carbs = remainder, fiber 14 g per 1000 kcal, water 35 ml/kg
+    const protein = Math.round(1.6 * weight);
+    const fat = Math.round((target * 0.30) / 9);
+    const carbs = Math.max(0, Math.round((target - protein * 4 - fat * 9) / 4));
+    const fiber = Math.round(target / 1000 * 14);
+    const water = (weight * 35 / 1000).toFixed(1);
+
+    $('target').textContent = target.toLocaleString() + ' kcal';
+    $('deficitText').textContent = `${Math.round(deficit * 100)}% deficit = ${Math.round(tdee - target).toLocaleString()} kcal/day below maintenance`;
+    $('tdee').textContent = Math.round(tdee).toLocaleString() + ' kcal';
+    $('protein').textContent = protein + ' g';
+    $('carbs').textContent = carbs + ' g';
+    $('fat').textContent = fat + ' g';
+    $('fiber').textContent = fiber + ' g';
+    $('water').textContent = water + ' L';
+
+    // Estimated fat loss over 30 days: daily deficit x 30 days / 7,700 kcal per kg of fat
+    const lossKg = (tdee - target) * 30 / 7700;
+    $('monthly').textContent = `~${lossKg.toFixed(1)} kg (${(lossKg / weight * 100).toFixed(1)}% of bodyweight)`;
+
+    // Calories to burn through exercise each day, on top of maintenance
+    const burnPerDay = Math.round(tdee - target);
+    $('burn').textContent = `${burnPerDay.toLocaleString()} kcal/day (${(burnPerDay * 7).toLocaleString()}/week)`;
+
+    // Rough minutes of exercise to burn that amount (MET x 3.5 x kg / 200 kcal per minute)
+    const walkMin = Math.round(burnPerDay / (3.5 * 3.5 * weight / 200));  // brisk walking, 3.5 MET
+    const runMin = Math.round(burnPerDay / (9.8 * 3.5 * weight / 200));   // running, 9.8 MET
+    $('burnEquiv').textContent = `~${walkMin} min brisk walking or ~${runMin} min running`;
+
+    const floor = sex === 'male' ? 1500 : 1200;
+    const warn = $('warning');
+    if (target < floor) {
+      warn.textContent = `This target is below ${floor} kcal/day. Very low intakes are not recommended without medical supervision. Consider a smaller deficit.`;
+      warn.style.display = 'block';
+    } else {
+      warn.style.display = 'none';
+    }
+
+    $('results').style.display = 'block';
+    $('results').scrollIntoView({ behavior: 'smooth' });
+  });
+</script>
+</body>
+</html>
